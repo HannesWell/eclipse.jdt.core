@@ -14,7 +14,9 @@
 package org.eclipse.jdt.core.tests.compiler;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -60,25 +62,89 @@ public class WeakConcurrentCacheTest extends TestCase {
 		assertNull(cache.getIfPresent("still missing"));
 	}
 
-	public void testConcurrentGetReturnsSingleCanonicalObject() throws Exception {
-		int threadCount = 8;
-		WeakConcurrentCache<String> cache = new WeakConcurrentCache<>(4);
-		CountDownLatch start = new CountDownLatch(1);
+	public void testConcurrentGetWithHighContention() throws Exception {
+		assertConcurrentCanonicalization(repeatedKeys(8, List.of("shared")), 1_000, 4);
+	}
 
-		try (ExecutorService executor = Executors.newFixedThreadPool(threadCount);) {
-			List<Future<String>> results = new ArrayList<>(threadCount);
-			for (int i = 0; i < threadCount; i++) {
+	public void testConcurrentGetWithHashCollisions() throws Exception {
+		String first = "Aa";
+		String collision = "BB";
+		assertEquals(first.hashCode(), collision.hashCode());
+		assertConcurrentCanonicalization(repeatedKeys(8, List.of(first, collision)), 500, 4);
+	}
+
+	public void testConcurrentGetWithMixedContention() throws Exception {
+		int threadCount = 8;
+		List<List<String>> keysByThread = new ArrayList<>(threadCount);
+		List<String> sharedKeys = List.of("hot-0", "hot-1", "hot-2", "hot-3");
+		for (int thread = 0; thread < threadCount; thread++) {
+			List<String> keys = new ArrayList<>(sharedKeys);
+			for (int key = 0; key < 4; key++) {
+				keys.add("thread-" + thread + "-key-" + key);
+			}
+			keysByThread.add(keys);
+		}
+		assertConcurrentCanonicalization(keysByThread, 100, 8);
+	}
+
+	public void testConcurrentGetWithDisjointKeysAndResizing() throws Exception {
+		int threadCount = 8;
+		List<List<String>> keysByThread = new ArrayList<>(threadCount);
+		for (int thread = 0; thread < threadCount; thread++) {
+			List<String> keys = new ArrayList<>();
+			for (int key = 0; key < 64; key++) {
+				keys.add("thread-" + thread + "-key-" + key);
+			}
+			keysByThread.add(keys);
+		}
+		assertConcurrentCanonicalization(keysByThread, 20, 1);
+	}
+
+	private void assertConcurrentCanonicalization(List<List<String>> keysByThread, int iterations, int expectedSize)
+			throws Exception {
+		int threadCount = keysByThread.size();
+		WeakConcurrentCache<String> cache = new WeakConcurrentCache<>(expectedSize);
+		CountDownLatch start = new CountDownLatch(1);
+		ExecutorService executor = Executors.newFixedThreadPool(threadCount);
+		try {
+			List<Future<Map<String, String>>> results = new ArrayList<>(threadCount);
+			for (List<String> keys : keysByThread) {
 				results.add(executor.submit(() -> {
-					String candidate = new String("concurrent");
+					Map<String, String> canonicalByKey = new HashMap<>();
 					start.await();
-					return cache.get(candidate);
+					for (int iteration = 0; iteration < iterations; iteration++) {
+						for (String key : keys) {
+							String canonical = cache.get(new String(key));
+							String previous = canonicalByKey.putIfAbsent(key, canonical);
+							if (previous != null && previous != canonical) {
+								throw new AssertionError("Cache returned different instances for " + key);
+							}
+						}
+					}
+					return canonicalByKey;
 				}));
 			}
 			start.countDown();
-			String canonical = results.get(0).get();
-			for (Future<String> result : results) {
-				assertSame(canonical, result.get());
+
+			Map<String, String> canonicalByKey = new HashMap<>();
+			for (Future<Map<String, String>> result : results) {
+				for (Map.Entry<String, String> entry : result.get().entrySet()) {
+					String previous = canonicalByKey.putIfAbsent(entry.getKey(), entry.getValue());
+					if (previous != null) {
+						assertSame("Different canonical instance for " + entry.getKey(), previous, entry.getValue());
+					}
+				}
 			}
+		} finally {
+			executor.shutdownNow();
 		}
+	}
+
+	private List<List<String>> repeatedKeys(int threadCount, List<String> keys) {
+		List<List<String>> keysByThread = new ArrayList<>(threadCount);
+		for (int thread = 0; thread < threadCount; thread++) {
+			keysByThread.add(keys);
+		}
+		return keysByThread;
 	}
 }
