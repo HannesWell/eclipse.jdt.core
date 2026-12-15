@@ -51,6 +51,7 @@
           <includes>
             <include>org/eclipse/jdt/internal/core/util/WeakHashSet.java</include>
             <include>org/eclipse/jdt/internal/core/util/WeakConcurrentCache.java</include>
+            <include>org/eclipse/jdt/internal/core/util/DeduplicationUtil.java</include>
             <include>org/eclipse/jdt/benchmark/*.java</include>
           </includes>
           <annotationProcessorPaths>
