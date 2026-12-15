@@ -26,7 +26,7 @@ import org.openjdk.jmh.annotations.Warmup;
 public class WeakInternerHitBenchmark {
     private static final int SIZE = 32_768;
 
-    @Param({"JDT", "BRANCH", "PUT_IF_ABSENT", "STRONG_LOOKUP"})
+    @Param({"JDT", "BRANCH"})
     public String implementation;
 
     private WeakInternerBenchmark.Interner cache;
@@ -39,8 +39,6 @@ public class WeakInternerHitBenchmark {
         cache = switch (implementation) {
             case "JDT" -> new WeakInternerBenchmark.JdtInterner();
             case "BRANCH" -> new WeakInternerBenchmark.BranchInterner();
-            case "PUT_IF_ABSENT" -> new WeakInternerBenchmark.ConcurrentInterner(false);
-            case "STRONG_LOOKUP" -> new WeakInternerBenchmark.ConcurrentInterner(true);
             default -> throw new IllegalArgumentException(implementation);
         };
         seeds = new String[SIZE];

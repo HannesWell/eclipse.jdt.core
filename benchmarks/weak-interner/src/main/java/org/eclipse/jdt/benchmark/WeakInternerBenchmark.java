@@ -1,11 +1,7 @@
 package org.eclipse.jdt.benchmark;
 
 import java.lang.ref.Reference;
-import java.lang.ref.ReferenceQueue;
-import java.lang.ref.WeakReference;
-import java.util.Objects;
 import java.util.Random;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 import org.eclipse.jdt.internal.core.util.WeakHashSet;
@@ -36,7 +32,7 @@ import org.openjdk.jmh.infra.Blackhole;
 public class WeakInternerBenchmark {
     private static final int OPERATIONS = 32_768;
 
-    @Param({"JDT", "BRANCH", "PUT_IF_ABSENT", "STRONG_LOOKUP"})
+    @Param({"JDT", "BRANCH"})
     public String implementation;
 
     @Param({"0", "50", "100"})
@@ -51,8 +47,6 @@ public class WeakInternerBenchmark {
         cache = switch (implementation) {
             case "JDT" -> new JdtInterner();
             case "BRANCH" -> new BranchInterner();
-            case "PUT_IF_ABSENT" -> new ConcurrentInterner(false);
-            case "STRONG_LOOKUP" -> new ConcurrentInterner(true);
             default -> throw new IllegalArgumentException(implementation);
         };
         seeds = new String[OPERATIONS];
@@ -106,105 +100,4 @@ public class WeakInternerBenchmark {
         }
     }
 
-    static final class ConcurrentInterner implements Interner {
-        private final ReferenceQueue<String> queue = new ReferenceQueue<>();
-        private final ConcurrentHashMap<Key, Key> entries = new ConcurrentHashMap<>();
-        private final boolean useStrongLookup;
-
-        ConcurrentInterner(boolean useStrongLookup) {
-            this.useStrongLookup = useStrongLookup;
-        }
-
-        @Override
-        public String intern(String candidate) {
-            Objects.requireNonNull(candidate);
-            try {
-                drainQueue();
-                if (useStrongLookup) {
-                    Lookup lookup = new Lookup(candidate);
-                    Key existing = entries.get(lookup);
-                    if (existing != null) {
-                        String canonical = existing.get();
-                        if (canonical != null) {
-                            return canonical;
-                        }
-                        entries.remove(existing, existing);
-                    }
-                }
-                Key probe = new Key(candidate, queue);
-                for (;;) {
-                    Key existing = entries.putIfAbsent(probe, probe);
-                    if (existing == null) {
-                        return candidate;
-                    }
-                    String canonical = existing.get();
-                    if (canonical != null) {
-                        return canonical;
-                    }
-                    entries.remove(existing, existing);
-                }
-            } finally {
-                Reference.reachabilityFence(candidate);
-            }
-        }
-
-        private void drainQueue() {
-            for (int i = 0; i < 16; i++) {
-                Reference<? extends String> ref = queue.poll();
-                if (ref == null) {
-                    return;
-                }
-                entries.remove(ref, ref);
-            }
-        }
-    }
-
-    private static final class Key extends WeakReference<String> {
-        private final int hash;
-
-        Key(String value, ReferenceQueue<String> queue) {
-            super(value, queue);
-            hash = value.hashCode();
-        }
-
-        @Override
-        public int hashCode() {
-            return hash;
-        }
-
-        @Override
-        public boolean equals(Object other) {
-            if (this == other) {
-                return true;
-            }
-            String value = get();
-            if (value == null) {
-                return false;
-            }
-            if (other instanceof Key key) {
-                String otherValue = key.get();
-                return otherValue != null && value.equals(otherValue);
-            }
-            return other instanceof Lookup lookup && value.equals(lookup.value());
-        }
-    }
-
-    private record Lookup(String value) {
-        @Override
-        public int hashCode() {
-            return value.hashCode();
-        }
-
-        @Override
-        public boolean equals(Object other) {
-            if (this == other) {
-                return true;
-            }
-            if (other instanceof Key key) {
-                String referent = key.get();
-                return referent != null && value.equals(referent);
-            }
-            return other instanceof Lookup lookup && value.equals(lookup.value());
-        }
-    }
 }

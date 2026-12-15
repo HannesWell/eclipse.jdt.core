@@ -6,10 +6,8 @@ This standalone JMH project compares:
   The source snapshot is copied unchanged from parent commit `e530533`.
 * `BRANCH`: the branch's actual `WeakConcurrentCache` with the same initial
   size as the string cache in `DeduplicationUtil`.
-* `PUT_IF_ABSENT` and `STRONG_LOOKUP`: the two earlier `ConcurrentHashMap`
-  prototypes, using direct `putIfAbsent` and a strong lookup probe respectively.
 
-The concurrent implementations perform bounded queue cleanup on each call.
+The branch cache performs bounded queue cleanup on each call.
 
 Run with JDK 25 and Maven:
 

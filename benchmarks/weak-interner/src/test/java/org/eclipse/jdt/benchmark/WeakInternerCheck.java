@@ -4,8 +4,6 @@ public class WeakInternerCheck {
     public static void main(String[] args) {
         check(new WeakInternerBenchmark.JdtInterner());
         check(new WeakInternerBenchmark.BranchInterner());
-        check(new WeakInternerBenchmark.ConcurrentInterner(false));
-        check(new WeakInternerBenchmark.ConcurrentInterner(true));
     }
 
     private static void check(WeakInternerBenchmark.Interner cache) {
