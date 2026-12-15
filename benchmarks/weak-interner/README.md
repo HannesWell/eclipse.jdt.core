@@ -57,8 +57,46 @@ count. Higher throughput is better; `gc.alloc.rate.norm` reports bytes per
 operation. The number of private cache entries increases with thread count, so
 these comparisons combine concurrency and working-set effects.
 
+`ListDeduplicationBenchmark` measures `DeduplicationUtil.intern(List<String>)`
+using the branch's actual source and a copy of the pre-change implementation
+from `e530533` (renamed `LegacyDeduplicationUtil`). The project provides
+minimal benchmark-only stand-ins for `JavaElement` and the unused character
+array cache so these classes can be compiled without the Eclipse runtime. The
+stand-ins must not be used to benchmark character-array operations.
+
+The list benchmark has a shared cache and runs with four threads by default;
+override with `-t 1`, `-t 2`, `-t 8`, etc. List lengths are 1, 4 and 16:
+
+* `listHit` measures throughput for already-interned equal lists. `SHARED`
+  uses one shared list, `DISJOINT` uses thread-private lists, and `MIXED`
+  alternates shared and private lists.
+* `listMiss` measures a single batch of 512 distinct, nonempty lists per
+  thread per iteration; these lists are not inserted during setup. Their
+  equal canonical strings are pre-interned and kept alive; the candidate
+  strings are distinct instances. `SHARED` uses shared strings except
+  for the last, unique element, `MIXED` uses roughly half shared strings, and
+  `DISJOINT` uses only thread-private strings. With length 1, misses must use
+  unique strings, so these miss scenarios coincide.
+
+The miss batch uses single-shot time, reported as nanoseconds per list per
+thread; it is not aggregate throughput. Input construction and cache seeding
+occur outside the timing measurement. The GC profiler includes iteration setup,
+so do not interpret its miss `B/op` as allocation per list operation. Setup
+can also contribute to hit `B/op`; longer hit iterations reduce its relative
+impact. Each iteration uses fresh keys; weak entries from earlier iterations
+may still be present until garbage-collected, and cleanup can affect results.
+These are string-hit/list-miss workloads; they do not measure lists containing
+new strings or nulls.
+
+```sh
+for threads in 1 4 8; do
+  java -jar benchmarks/weak-interner/target/benchmarks.jar \
+    ListDeduplicationBenchmark -t "$threads" -prof gc
+done
+```
+
 The benchmark uses strings, not JDT's specialized `char[]` set or the list
-interning path. It doesn't measure background cleanup or full JDT workloads.
+interning of arrays. It doesn't measure background cleanup or full JDT workloads.
 Single-shot iterations can include effects of table growth and JIT
 compilation; use the default warmup/forks and inspect confidence intervals.
 
@@ -68,4 +106,6 @@ resizing, after building run:
 ```sh
 java -cp benchmarks/weak-interner/target/classes:benchmarks/weak-interner/target/test-classes \
   org.eclipse.jdt.benchmark.WeakInternerCheck
+java -cp benchmarks/weak-interner/target/benchmarks.jar:benchmarks/weak-interner/target/test-classes \
+  org.eclipse.jdt.benchmark.ListDeduplicationCheck
 ```
