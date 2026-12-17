@@ -9,12 +9,18 @@ This standalone JMH project compares:
 
 The branch cache performs bounded queue cleanup on each call.
 
-Run with JDK 25 and Maven:
+Run with [JDK 28 EA](https://jdk.java.net/28/) and Maven. Set `JAVA_HOME`
+and `PATH` to that JDK for both compilation and execution:
 
 ```sh
 mvn -f benchmarks/weak-interner/pom.xml clean package
-java -jar benchmarks/weak-interner/target/benchmarks.jar -prof gc
+java --enable-preview -jar benchmarks/weak-interner/target/benchmarks.jar -prof gc
 ```
+
+The build enables preview features and the benchmarks append `--enable-preview`
+to JMH forked JVMs. The launcher also needs the flag; use JDK 28 for both the
+launcher and forks. This enables preview features but does not add a value-type
+lookup implementation.
 
 The following benchmarks run one thread and report nanoseconds per operation.
 `WeakInternerBenchmark` prepares a fresh cache for each single-shot iteration,
@@ -46,7 +52,7 @@ counts explicitly, for example:
 
 ```sh
 for threads in 1 2 4 8; do
-  java -jar benchmarks/weak-interner/target/benchmarks.jar \
+  java --enable-preview -jar benchmarks/weak-interner/target/benchmarks.jar \
     WeakInternerConcurrencyBenchmark -t "$threads" -prof gc
 done
 ```
@@ -90,7 +96,7 @@ new strings or nulls.
 
 ```sh
 for threads in 1 4 8; do
-  java -jar benchmarks/weak-interner/target/benchmarks.jar \
+  java --enable-preview -jar benchmarks/weak-interner/target/benchmarks.jar \
     ListDeduplicationBenchmark -t "$threads" -prof gc
 done
 ```
@@ -104,8 +110,8 @@ To check the implementations' canonicalization, including hash collisions and
 resizing, after building run:
 
 ```sh
-java -cp benchmarks/weak-interner/target/classes:benchmarks/weak-interner/target/test-classes \
+java --enable-preview -cp benchmarks/weak-interner/target/classes:benchmarks/weak-interner/target/test-classes \
   org.eclipse.jdt.benchmark.WeakInternerCheck
-java -cp benchmarks/weak-interner/target/benchmarks.jar:benchmarks/weak-interner/target/test-classes \
+java --enable-preview -cp benchmarks/weak-interner/target/benchmarks.jar:benchmarks/weak-interner/target/test-classes \
   org.eclipse.jdt.benchmark.ListDeduplicationCheck
 ```
