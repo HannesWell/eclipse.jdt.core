@@ -22,7 +22,7 @@ import org.openjdk.jmh.infra.ThreadParams;
 @OutputTimeUnit(TimeUnit.SECONDS)
 @Warmup(iterations = 5, time = 1)
 @Measurement(iterations = 5, time = 1)
-@Fork(2)
+@Fork(value = 2, jvmArgsAppend = "--enable-preview")
 @Threads(4)
 public class WeakInternerConcurrencyBenchmark {
     private static final int PRIVATE_KEYS = 1_024;

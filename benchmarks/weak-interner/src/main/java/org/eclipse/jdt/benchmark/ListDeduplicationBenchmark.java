@@ -27,7 +27,7 @@ import org.openjdk.jmh.infra.ThreadParams;
 
 @Warmup(iterations = 5, time = 1)
 @Measurement(iterations = 5, time = 1)
-@Fork(2)
+@Fork(value = 2, jvmArgsAppend = "--enable-preview")
 @Threads(4)
 public class ListDeduplicationBenchmark {
     private static final int BATCH_SIZE = 512;

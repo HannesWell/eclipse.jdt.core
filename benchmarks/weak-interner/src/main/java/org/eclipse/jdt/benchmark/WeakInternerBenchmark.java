@@ -26,7 +26,7 @@ import org.openjdk.jmh.infra.Blackhole;
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 @Warmup(iterations = 8)
 @Measurement(iterations = 12)
-@Fork(2)
+@Fork(value = 2, jvmArgsAppend = "--enable-preview")
 @Threads(1)
 @State(Scope.Thread)
 public class WeakInternerBenchmark {
