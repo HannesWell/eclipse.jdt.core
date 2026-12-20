@@ -17,6 +17,22 @@ mvn -f benchmarks/weak-interner/pom.xml clean package
 java --enable-preview -jar benchmarks/weak-interner/target/benchmarks.jar -prof gc
 ```
 
+To compare both implementations across all scenarios, run:
+
+```sh
+bash benchmarks/weak-interner/run-matrix.sh
+```
+
+This runs the single-thread interner benchmarks and the concurrency and list
+benchmarks at 1, 2, 4 and 8 threads, including every implementation and
+parameter combination. JSON results go to `benchmarks/weak-interner/target/matrix-results/`
+as `single.json` and `concurrent-<threads>.json`; existing results are not
+overwritten. The full matrix can take a long time. Pass a different results
+directory as the first argument. Set `THREAD_COUNTS="1 4 8"` to choose other
+positive thread counts. Optional
+additional arguments after the results directory are passed to JMH (for
+example, `-wi 1 -i 1 -w 100ms -r 100ms -f 1` for a smoke run).
+
 The build enables preview features and the benchmarks append `--enable-preview`
 to JMH forked JVMs. The launcher also needs the flag; use JDK 28 for both the
 launcher and forks. This enables preview features but does not add a value-type
