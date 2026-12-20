@@ -9,32 +9,26 @@ This standalone JMH project compares:
 
 The branch cache performs bounded queue cleanup on each call.
 
-Run with [JDK 28 EA](https://jdk.java.net/28/) and Maven. Set `JAVA_HOME`
-and `PATH` to that JDK for both compilation and execution:
+Run with JDK 25 and Maven. Set `JAVA_HOME` and `PATH` to that JDK for both
+compilation and execution:
 
 ```sh
 mvn -f benchmarks/weak-interner/pom.xml clean package
-java --enable-preview -jar benchmarks/weak-interner/target/benchmarks.jar -prof gc
-```
-
-To compare both implementations across all scenarios, run:
-
-```sh
-bash benchmarks/weak-interner/run-matrix.sh
+java --enable-preview -jar benchmarks/weak-interner/target/benchmarks.jar
 ```
 
 This runs the single-thread interner benchmarks and the concurrency and list
 benchmarks at 1, 2, 4 and 8 threads, including every implementation and
 parameter combination. JSON results go to `benchmarks/weak-interner/target/matrix-results/`
 as `single.json` and `concurrent-<threads>.json`; existing results are not
-overwritten. The full matrix can take a long time. Pass a different results
-directory as the first argument. Set `THREAD_COUNTS="1 4 8"` to choose other
-positive thread counts. Optional
-additional arguments after the results directory are passed to JMH (for
-example, `-wi 1 -i 1 -w 100ms -r 100ms -f 1` for a smoke run).
+overwritten. The full matrix can take a long time. Use `--results <directory>`
+and `--threads 1,4,8` to change the output location or thread counts. Other
+arguments are passed to JMH, such as `-wi 1 -i 1 -w 100ms -r 100ms -f 1`
+for a smoke run. The matrix controls benchmark selection, threads, and JSON
+result paths; use `--jmh` before JMH arguments for a custom single JMH run.
 
 The build enables preview features and the benchmarks append `--enable-preview`
-to JMH forked JVMs. The launcher also needs the flag; use JDK 28 for both the
+to JMH forked JVMs. The launcher also needs the flag; use JDK 25 for both the
 launcher and forks. This enables preview features but does not add a value-type
 lookup implementation.
 
@@ -67,10 +61,8 @@ cache even when keys are disjoint. The default is four threads; compare thread
 counts explicitly, for example:
 
 ```sh
-for threads in 1 2 4 8; do
-  java --enable-preview -jar benchmarks/weak-interner/target/benchmarks.jar \
-    WeakInternerConcurrencyBenchmark -t "$threads" -prof gc
-done
+java --enable-preview -jar benchmarks/weak-interner/target/benchmarks.jar \
+  --jmh WeakInternerConcurrencyBenchmark -t 4 -prof gc
 ```
 
 Throughput is the **aggregate** operations per second across all threads, not
@@ -111,10 +103,8 @@ These are string-hit/list-miss workloads; they do not measure lists containing
 new strings or nulls.
 
 ```sh
-for threads in 1 4 8; do
-  java --enable-preview -jar benchmarks/weak-interner/target/benchmarks.jar \
-    ListDeduplicationBenchmark -t "$threads" -prof gc
-done
+java --enable-preview -jar benchmarks/weak-interner/target/benchmarks.jar \
+  --jmh ListDeduplicationBenchmark -t 4 -prof gc
 ```
 
 The benchmark uses strings, not JDT's specialized `char[]` set or the list

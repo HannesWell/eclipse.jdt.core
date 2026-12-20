@@ -84,7 +84,7 @@
               <createDependencyReducedPom>false</createDependencyReducedPom>
               <transformers>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                  <mainClass>org.openjdk.jmh.Main</mainClass>
+                  <mainClass>org.eclipse.jdt.benchmark.BenchmarkMatrix</mainClass>
                 </transformer>
               </transformers>
             </configuration>
